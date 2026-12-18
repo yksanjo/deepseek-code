@@ -259,7 +259,7 @@ def run(
         "deepseek-chat",
         "--model",
         "-m",
-        help="Model to use (deepseek-chat, deepseek-coder)",
+        help="Model to use (see DeepSeek's pricing page for current names)",
     ),
     trust: bool = typer.Option(
         False,
