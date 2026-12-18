@@ -1,110 +1,97 @@
 # deepseek-code
 
-Production-grade project scaffold focused on reliability, maintainability, and fast onboarding.
+A terminal coding agent that runs on the DeepSeek API. It reads your project, edits files and runs commands, asking before anything that changes your machine. You pay DeepSeek's per-token API rates and nothing else.
 
 [![CI](https://img.shields.io/github/actions/workflow/status/yksanjo/deepseek-code/ci.yml?branch=main&label=ci)](https://github.com/yksanjo/deepseek-code/actions)
 ![License](https://img.shields.io/github/license/yksanjo/deepseek-code)
 ![Last Commit](https://img.shields.io/github/last-commit/yksanjo/deepseek-code)
 ![Repo Size](https://img.shields.io/github/repo-size/yksanjo/deepseek-code)
 
-## Detailed Description
-
-deepseek-code is maintained as an industry-grade software project with production-ready engineering practices.  
-This repository includes documented setup, quality gates, operational guidance, and governance standards so contributors can safely build, test, and ship changes with confidence.
-
-## Problem Statement
-
-Describe the user or business problem this project solves, the target users, and expected outcomes.
-
-## Solution Overview
-
-Summarize the architecture, core modules, and runtime behavior at a high level.
-
-## Key Features
-
-- Clear project scope and intended use.
-- Reproducible local development workflow.
-- Test coverage and CI quality gates.
-- Security and contribution policies.
-- Deployment-ready repository structure.
-
-## Repository Structure
-
-```text
-.
-|-- src/                  # Core implementation
-|-- tests/                # Automated test suites
-|-- docs/                 # Design notes and operational docs
-|-- .github/workflows/    # CI pipelines
-|-- README.md
-|-- LICENSE
-|-- CONTRIBUTING.md
-|-- SECURITY.md
-|-- CODE_OF_CONDUCT.md
+```bash
+dsc run "the tests in tests/test_auth.py fail, find out why and fix it"
 ```
 
-## Getting Started
+## Why
 
-### Prerequisites
+Terminal coding agents are useful, and the bill adds up. deepseek-code gives you the same loop (read, search, edit, run, repeat) on DeepSeek's API, which is priced per token and costs a fraction of most frontier models. See DeepSeek's [current pricing](https://api-docs.deepseek.com/quick_start/pricing). It is about 2,700 lines of Python, MIT licensed, and easy to read end to end.
 
-- Git
-- Project runtime/toolchain for this repo
+## Install
 
-### Local Setup
+Python 3.10 or newer.
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt  # or: pip install -e .[dev]
+pip install git+https://github.com/yksanjo/deepseek-code
+```
+
+This installs two commands, `deepseek-code` and the short alias `dsc`.
+
+## Set your API key once
+
+Get a key at [platform.deepseek.com](https://platform.deepseek.com/), then:
+
+```bash
+deepseek-code login    # prompts for the key and saves it to ~/.deepseek-code/config.json
+deepseek-code logout   # removes the saved key
+```
+
+`DEEPSEEK_API_KEY` in the environment, or in a `.env` file, takes priority over the saved key.
+
+## Use
+
+```bash
+dsc run                                # interactive session
+dsc run "add type hints to utils.py"   # one task, then exit
+dsc run --model deepseek-flash "..."   # pick a model
+dsc init                               # create DEEPSEEK.md for project context
+dsc history                            # recent sessions
+```
+
+In a session, type `help` for commands, `clear` to start over, `quit` to leave. Ctrl+J adds a newline.
+
+## What the agent can do
+
+| Tool | What it does | Asks first? |
+| --- | --- | --- |
+| `read_file`, `glob`, `grep` | Read and search the project | No |
+| `write_file`, `edit_file` | Create or change files | Yes |
+| `bash` | Run a shell command | Yes. Destructive patterns such as `rm -rf /`, `sudo`, `curl … \| sh` and fork bombs are always blocked |
+
+Permission modes:
+
+- **Default:** asks before every write and command. Answer `always` to approve similar operations for the rest of the session.
+- **`--trust` / `-t`:** auto-approves ordinary writes and commands.
+- **`--yolo`:** skips every prompt. Use it only in a throwaway container or VM.
+
+In every mode, including `--yolo`, the destructive patterns above are refused.
+
+## Project context
+
+Put a `DEEPSEEK.md` in your project root (or run `dsc init`) with build commands, conventions and gotchas. It is loaded into every session; `--no-context` turns it off.
+
+## Configuration
+
+| Setting | How |
+| --- | --- |
+| API key | `deepseek-code login`, or `DEEPSEEK_API_KEY` |
+| Model | `--model` / `-m` (default `deepseek-chat`) |
+| API endpoint | `DEEPSEEK_BASE_URL` (default `https://api.deepseek.com`). Any OpenAI-compatible endpoint with tool calling should work |
+| Turn limit | `--max-turns` (default 50) |
+
+## Develop
+
+```bash
+git clone https://github.com/yksanjo/deepseek-code && cd deepseek-code
+python3 -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]"
 pytest
 ```
 
-## Usage
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the agent loop, tools and permissions fit together, and [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 
-### Set your API key
+## Status
 
-Get a key from https://platform.deepseek.com/ and store it once:
-
-```bash
-deepseek-code login    # prompts for your key and saves it to ~/.deepseek-code/config.json
-deepseek-code logout   # removes the stored key
-```
-
-Alternatively, set the `DEEPSEEK_API_KEY` environment variable (it takes priority
-over the stored key).
-
-### Run
-
-```bash
-deepseek-code run                       # interactive mode
-deepseek-code run "Fix the bug in auth.py"
-deepseek-code run --trust "Run the tests"
-deepseek-code run --yolo "Refactor the codebase"
-```
-
-## Quality Standards
-
-- CI must pass before merge.
-- Changes require tests for critical behavior.
-- Security-sensitive changes should include risk notes.
-- Keep pull requests focused and reviewable.
-
-## Security
-
-See `SECURITY.md` for responsible disclosure and handling guidelines.
-
-## Contributing
-
-See `CONTRIBUTING.md` for branching, commit, and pull request expectations.
-
-## Roadmap
-
-Track upcoming milestones, technical debt, and planned feature work.
-
-## Support
-
-Open a GitHub issue for bugs, feature requests, or documentation gaps.
+Beta (0.1.0). Not yet on PyPI. Issues and pull requests are welcome.
 
 ## License
 
-This project is released under the MIT License.
+MIT
