@@ -1,109 +1,72 @@
 # deepseek-code
 
-A small, readable terminal coding agent for the DeepSeek API. It reads and
-searches your project, edits files and runs commands — the same loop as the
-big terminal agents, billed at DeepSeek's per-token rates.
+A terminal coding agent that runs on the DeepSeek API. It reads your project, edits files and runs commands, asking before anything that changes your machine. You pay DeepSeek's per-token API rates and nothing else.
 
-```bash
-pip install git+https://github.com/yksanjo/deepseek-code
-deepseek-code login          # paste your key once, saved to ~/.deepseek-code/config.json
-deepseek-code run "list the files here"
-```
+![deepseek-code fixing a division-by-zero bug in a terminal](assets/demo.gif)
+
+<sub>One real fix: the agent reads `calculator.py`, edits it, and the crash is gone. Recorded with `dsc run --trust`.</sub>
 
 [![CI](https://img.shields.io/github/actions/workflow/status/yksanjo/deepseek-code/ci.yml?branch=main&label=ci)](https://github.com/yksanjo/deepseek-code/actions)
-[![License](https://img.shields.io/github/license/yksanjo/deepseek-code)](LICENSE)
-[![Python](https://img.shields.io/badge/python-3.10+-blue.svg)](pyproject.toml)
-![Status](https://img.shields.io/badge/status-beta-orange)
+![License](https://img.shields.io/github/license/yksanjo/deepseek-code)
+![Last Commit](https://img.shields.io/github/last-commit/yksanjo/deepseek-code)
+![Repo Size](https://img.shields.io/github/repo-size/yksanjo/deepseek-code)
 
----
-
-## What it is
-
-A terminal coding assistant that talks to the DeepSeek API and runs an agent
-loop with file, search and bash tools. The architecture mirrors Claude Code: an
-agent turns LLM tool calls into local file edits, shell commands and codebase
-searches, gated by a permission system.
-
-It is intentionally a thin, hackable CLI — a starting point you can fork and
-extend, not a SaaS product. About 2,700 lines of Python across 14 modules.
+```bash
+dsc run "the tests in tests/test_auth.py fail, find out why and fix it"
+```
 
 ## Why
 
-- **Cost.** You pay DeepSeek's per-token rates and nothing else. See
-  [DeepSeek's pricing page](https://api-docs.deepseek.com/quick_start/pricing)
-  for current numbers — rates and model names change often.
-- **Self-hostable.** Bring your own key. No backend, no account.
-- **Hackable.** Add a new tool by dropping a file into `deepseek_code/tools/`.
-
-## Honest limitations
-
-- **Quality gap vs frontier models.** DeepSeek models are excellent for the
-  price, but on complex multi-file refactors they trail the frontier models.
-  Pick deliberately.
-- **Beta.** Not safe for unattended use on production code. Permission prompts
-  default to "ask for every action."
-- **Tooling surface is small.** File read/write/edit, search and bash. No MCP
-  support yet, no IDE integration.
-- **Not on PyPI yet.** Install from git for now.
+Terminal coding agents are useful, and the bill adds up. deepseek-code gives you the same loop (read, search, edit, run, repeat) on DeepSeek's API, which is priced per token and costs a fraction of most frontier models. See DeepSeek's [current pricing](https://api-docs.deepseek.com/quick_start/pricing). It is about 2,700 lines of Python, MIT licensed, and easy to read end to end.
 
 ## Install
 
-Requires Python 3.10+.
+Python 3.10 or newer.
 
 ```bash
 pip install git+https://github.com/yksanjo/deepseek-code
 ```
 
-Or from a clone:
+This installs two commands, `deepseek-code` and the short alias `dsc`.
+
+## Set your API key once
+
+Get a key at [platform.deepseek.com](https://platform.deepseek.com/), then:
 
 ```bash
-git clone https://github.com/yksanjo/deepseek-code.git
-cd deepseek-code
-pip install -e .
+deepseek-code login    # prompts for the key and saves it to ~/.deepseek-code/config.json
+deepseek-code logout   # removes the saved key
 ```
 
-## Set your API key
-
-Get a key from https://platform.deepseek.com/ and store it once:
-
-```bash
-deepseek-code login    # prompts for your key and saves it to ~/.deepseek-code/config.json
-deepseek-code logout   # removes the stored key
-```
-
-Alternatively, set the `DEEPSEEK_API_KEY` environment variable (it takes
-priority over the stored key).
+`DEEPSEEK_API_KEY` in the environment, or in a `.env` file, takes priority over the saved key.
 
 ## Use
 
 ```bash
-deepseek-code run                       # interactive mode
-deepseek-code run "Fix the bug in auth.py"
-deepseek-code run --trust "Run the tests"
-deepseek-code run --yolo "Refactor the codebase"
+dsc run                                # interactive session
+dsc run "add type hints to utils.py"   # one task, then exit
+dsc run --model deepseek-flash "..."   # pick a model
+dsc init                               # create DEEPSEEK.md for project context
+dsc history                            # recent sessions
 ```
 
-`deepseek-code` with no arguments starts interactive mode.
+In a session, type `help` for commands, `clear` to start over, `quit` to leave. Ctrl+J adds a newline.
 
-In an interactive session:
+## What the agent can do
 
-- Type a request and press Enter. `Ctrl+J` inserts a newline.
-- The agent proposes tool calls (read file, edit file, run bash, etc.); you
-  confirm or deny each one unless you've enabled trust.
-- `quit`, `exit` or `q` exits. `clear` resets the conversation.
+| Tool | What it does | Asks first? |
+| --- | --- | --- |
+| `read_file`, `glob`, `grep` | Read and search the project | No |
+| `write_file`, `edit_file` | Create or change files | Yes |
+| `bash` | Run a shell command | Yes. Destructive patterns such as `rm -rf /`, `sudo`, `curl … \| sh` and fork bombs are always blocked |
 
-### Permission modes
+Permission modes:
 
-| Mode | Flag | What it does |
-|---|---|---|
-| Default | — | Asks before every write and shell command |
-| Trust | `--trust` | Auto-approves safe operations; still asks for the rest |
-| YOLO | `--yolo` | Skips all prompts |
+- **Default:** asks before every write and command. Answer `always` to approve similar operations for the rest of the session.
+- **`--trust` / `-t`:** auto-approves ordinary writes and commands.
+- **`--yolo`:** skips every prompt. Use it only in a throwaway container or VM.
 
-Destructive commands (`rm -rf /`, `sudo`, `curl \| sh`, fork bombs, disk
-writes) are refused in **every** mode, including YOLO.
-
-In interactive mode, `/trust`, `/yolo` and `/status` toggle and show the modes.
+In every mode, including `--yolo`, the destructive patterns above are refused.
 
 ## Token use
 
@@ -114,61 +77,34 @@ deepseek-code is built to keep API spend low:
 - Command output and other tool results are capped, keeping the start and the end, where errors usually are.
 - The system prompt tells the model to search before reading, read only the lines it needs, and keep replies short.
 
-### Project context
+## Project context
 
-Create a `DEEPSEEK.md` in your project root for project-specific context:
+Put a `DEEPSEEK.md` in your project root (or run `dsc init`) with build commands, conventions and gotchas. It is loaded into every session; `--no-context` turns it off.
+
+## Configuration
+
+| Setting | How |
+| --- | --- |
+| API key | `deepseek-code login`, or `DEEPSEEK_API_KEY` |
+| Model | `--model` / `-m` (default `deepseek-chat`) |
+| API endpoint | `DEEPSEEK_BASE_URL` (default `https://api.deepseek.com`). Any OpenAI-compatible endpoint with tool calling should work |
+| Turn limit | `--max-turns` (default 50) |
+
+## Develop
 
 ```bash
-deepseek-code init
+git clone https://github.com/yksanjo/deepseek-code && cd deepseek-code
+python3 -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]"
+pytest
 ```
 
-The agent loads it into the system prompt. Use `--no-context` to skip it.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the agent loop, tools and permissions fit together, and [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 
-### Other endpoints
+## Status
 
-`DEEPSEEK_BASE_URL` points the client at any OpenAI-compatible endpoint with
-tool calling, so it should work with local servers too:
-
-```bash
-export DEEPSEEK_BASE_URL=http://localhost:11434/v1
-export DEEPSEEK_MODEL=qwen2.5-coder
-```
-
-## Architecture
-
-```
-deepseek_code/
-├── cli.py          # Typer entry point, interactive REPL
-├── agent.py        # Agent loop: LLM → tool calls → results → LLM
-├── llm.py          # DeepSeek API client (OpenAI-compatible)
-├── conversation.py # Message history, system prompt assembly
-├── context.py      # Project context (cwd, git branch, DEEPSEEK.md)
-├── permissions.py  # Per-tool-call permission checks
-├── ui.py           # Rich-based terminal UI
-└── tools/
-    ├── base.py
-    ├── file_tools.py    # read_file / write_file / edit_file
-    ├── search_tools.py  # glob / grep
-    └── bash_tool.py     # shell execution
-```
-
-## Extending
-
-Add a new tool by subclassing `Tool` in `tools/base.py`, registering it in
-`tools/__init__.py`'s `create_default_registry()`, and giving it a JSON schema
-for arguments. The agent picks it up automatically on the next run.
-
-## Contributing
-
-PRs welcome. See `CONTRIBUTING.md` for the workflow. Tests live in `tests/`;
-run with `pytest`.
+Beta (0.1.0). Not yet on PyPI. Issues and pull requests are welcome.
 
 ## License
 
-MIT. See `LICENSE`.
-
-## Disclosures
-
-This project was developed with assistance from AI coding tools. The agent
-architecture is consciously modeled after Anthropic's Claude Code; this is not
-an Anthropic product.
+MIT
