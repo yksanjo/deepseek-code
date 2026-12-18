@@ -5,6 +5,7 @@ import sys
 from typing import Optional
 
 import typer
+import openai
 from dotenv import load_dotenv
 from prompt_toolkit import PromptSession
 from prompt_toolkit.history import FileHistory
@@ -27,6 +28,23 @@ app = typer.Typer(
 )
 
 console = Console()
+
+
+def explain_api_error(err: Exception, base_url: str) -> str:
+    """Turn an API exception into one line a person can act on."""
+    host = base_url.split("://", 1)[-1].split("/", 1)[0]
+    if isinstance(err, openai.APIConnectionError):
+        return (
+            f"Can't reach {host}. Check your internet connection, VPN or DNS, "
+            "or the DEEPSEEK_BASE_URL setting."
+        )
+    if isinstance(err, openai.AuthenticationError):
+        return "DeepSeek rejected the API key. Run `deepseek-code login` to set a new one."
+    if isinstance(err, openai.RateLimitError):
+        return "DeepSeek is rate-limiting requests, or the account is out of balance."
+    if isinstance(err, openai.NotFoundError):
+        return "The model or endpoint wasn't found. Try `--model deepseek-flash`."
+    return f"DeepSeek API error: {err}"
 
 
 def get_prompt_session() -> PromptSession:
@@ -107,6 +125,10 @@ def interactive_loop(agent: Agent) -> None:
 
             # Process the message
             agent.chat(user_input)
+
+        except openai.APIError as err:
+            console.print(f"[red]{explain_api_error(err, agent.client.base_url)}[/red]")
+            continue
 
         except KeyboardInterrupt:
             console.print("\n[dim]Use 'quit' to exit[/dim]")
@@ -210,6 +232,9 @@ def create_and_run_agent(
         # Single task mode
         try:
             agent.run(task)
+        except openai.APIError as err:
+            console.print(f"[red]{explain_api_error(err, agent.client.base_url)}[/red]")
+            raise typer.Exit(1)
         except KeyboardInterrupt:
             console.print("\n[warning]Interrupted[/warning]")
             raise typer.Exit(130)
