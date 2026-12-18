@@ -64,6 +64,15 @@ Permission modes:
 
 In every mode, including `--yolo`, the destructive patterns above are refused.
 
+## Token use
+
+deepseek-code is built to keep API spend low:
+
+- After each request it prints the tokens it used, including how much DeepSeek served from its context cache, which is billed at a fraction of the normal input price. Type `status` for the session total.
+- `read_file` returns 400 lines at a time unless asked for more, and very long lines are shortened.
+- Command output and other tool results are capped, keeping the start and the end, where errors usually are.
+- The system prompt tells the model to search before reading, read only the lines it needs, and keep replies short.
+
 ## Project context
 
 Put a `DEEPSEEK.md` in your project root (or run `dsc init`) with build commands, conventions and gotchas. It is loaded into every session; `--no-context` turns it off.

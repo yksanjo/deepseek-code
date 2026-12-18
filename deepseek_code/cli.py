@@ -4,8 +4,8 @@ import os
 import sys
 from typing import Optional
 
-import typer
 import openai
+import typer
 from dotenv import load_dotenv
 from prompt_toolkit import PromptSession
 from prompt_toolkit.history import FileHistory
@@ -178,6 +178,12 @@ def print_status(agent: Agent) -> None:
         console.print("  Trust Mode: [dim]off[/dim]")
 
     console.print(f"  Model:      [blue]{agent.client.model}[/blue]")
+    u = agent.session_usage
+    if u["requests"]:
+        console.print(
+            f"  Tokens:     {u['prompt_tokens']:,} in ({u['cached_tokens']:,} cached), "
+            f"{u['completion_tokens']:,} out, {u['requests']} calls"
+        )
     console.print()
 
 

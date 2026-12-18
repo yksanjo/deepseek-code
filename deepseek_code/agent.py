@@ -10,6 +10,16 @@ from .llm import DeepSeekClient, ToolCall
 from .permissions import PermissionLevel, PermissionManager, PermissionRequest
 from .tools.base import ToolRegistry, create_default_registry
 
+MAX_TOOL_RESULT_CHARS = 16000
+
+
+def _cap_result(result: str, limit: int = MAX_TOOL_RESULT_CHARS) -> str:
+    """Keep the start and end of an oversized tool result."""
+    if len(result) <= limit:
+        return result
+    half = limit // 2
+    return result[:half] + f"\n... ({len(result) - limit} chars omitted) ...\n" + result[-half:]
+
 
 @dataclass
 class AgentConfig:
@@ -21,6 +31,10 @@ class AgentConfig:
         False  # Skip all permission prompts (like Claude Code's --dangerously-skip-permissions)
     )
     verbose: bool = False
+
+
+def _empty_usage() -> dict[str, int]:
+    return {"prompt_tokens": 0, "cached_tokens": 0, "completion_tokens": 0, "requests": 0}
 
 
 class Agent:
@@ -47,6 +61,19 @@ class Agent:
 
         # Initialize conversation
         self.history = ConversationHistory(system_prompt=self.system_prompt)
+
+        # Token usage: for the current request, and for the whole session
+        self.task_usage = _empty_usage()
+        self.session_usage = _empty_usage()
+
+    def _add_usage(self, usage: dict[str, int]) -> None:
+        for key in self.task_usage:
+            self.task_usage[key] += usage.get(key, 0)
+            self.session_usage[key] += usage.get(key, 0)
+
+    def _finish_task(self) -> None:
+        ui.print_usage(self.task_usage, self.session_usage)
+        self.task_usage = _empty_usage()
 
     def _get_permission(self, request: PermissionRequest) -> bool:
         """
@@ -104,7 +131,7 @@ class Agent:
         # Execute the tool
         try:
             result = tool.execute(**tool_call.arguments)
-            return str(result)
+            return _cap_result(str(result))
         except Exception as e:
             return f"Error executing tool: {e}"
 
@@ -176,6 +203,9 @@ class Agent:
         if streaming_started:
             ui.end_stream()
 
+        if response.usage:
+            self._add_usage(response.usage)
+
         # Add assistant message to history
         assistant_msg = self.client.format_assistant_message(response)
         self.history.add_assistant_message(assistant_msg)
@@ -211,9 +241,11 @@ class Agent:
 
             if result is not None:
                 # Agent is done
+                self._finish_task()
                 return result
 
         # Max turns reached
+        self._finish_task()
         ui.print_warning(f"Reached maximum turns ({self.config.max_turns})")
         return "Task incomplete - maximum turns reached."
 
@@ -230,8 +262,10 @@ class Agent:
                 result = self.run_turn(user_message=None)
 
             if result is not None:
+                self._finish_task()
                 return result
 
+        self._finish_task()
         ui.print_warning(f"Reached maximum turns ({self.config.max_turns})")
         return "Response incomplete - maximum turns reached."
 

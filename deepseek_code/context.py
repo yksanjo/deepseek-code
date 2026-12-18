@@ -134,7 +134,14 @@ You have access to tools that let you read files, write files, edit files, run c
 - Ask for clarification if the task is ambiguous
 - If you're stuck, say so instead of guessing
 - Don't make unnecessary changes to files
-- Preserve existing code style and conventions"""
+- Preserve existing code style and conventions
+
+### Keeping token use low:
+- Search with grep or glob before opening files, then read only the lines you need
+- Don't read a file again if its contents are already in this conversation
+- Prefer edit_file over rewriting whole files
+- Keep command output short: use flags like -q, head or tail
+- Keep replies short; don't repeat file contents back to the user"""
     )
 
     # Add working directory

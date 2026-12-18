@@ -374,6 +374,21 @@ def print_token_usage(prompt_tokens: int, completion_tokens: int, total_tokens: 
     )
 
 
+def print_usage(task: dict[str, int], session: dict[str, int]) -> None:
+    """Print tokens used by the last request and by the session so far."""
+    if not task.get("requests"):
+        return
+
+    def line(u: dict[str, int]) -> str:
+        cached = u["cached_tokens"]
+        share = f", {cached * 100 // u['prompt_tokens']}% cached" if u["prompt_tokens"] else ""
+        return f"{u['prompt_tokens']:,} in{share} · {u['completion_tokens']:,} out"
+
+    console.print(
+        f"[dim]Tokens: {line(task)} ({task['requests']} calls) | session: {line(session)}[/dim]"
+    )
+
+
 def print_goodbye() -> None:
     """Print goodbye message."""
     console.print("\n[cyan]Goodbye![/cyan]\n")

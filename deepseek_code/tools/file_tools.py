@@ -4,12 +4,18 @@ from pathlib import Path
 
 from .base import Tool, ToolResult
 
+DEFAULT_READ_LINES = 400
+MAX_LINE_CHARS = 500
+
 
 class ReadFileTool(Tool):
     """Read the contents of a file."""
 
     name = "read_file"
-    description = "Read the contents of a file at the specified path."
+    description = (
+        "Read a file at the specified path. Returns at most 400 lines unless limit is set; "
+        "use offset and limit to read a specific range."
+    )
     permission_level = "auto"  # Safe - read-only operation
 
     parameters = {
@@ -20,7 +26,7 @@ class ReadFileTool(Tool):
         },
         "limit": {
             "type": "integer",
-            "description": "Maximum number of lines to read (default: all)",
+            "description": "Maximum number of lines to read (default: 400)",
             "required": False,
         },
         "offset": {
@@ -44,20 +50,31 @@ class ReadFileTool(Tool):
             with open(file_path, "r", encoding="utf-8", errors="replace") as f:
                 lines = f.readlines()
 
+            total = len(lines)
+
             # Apply offset (convert to 0-indexed)
             start_idx = max(0, offset - 1)
             lines = lines[start_idx:]
 
-            # Apply limit
-            if limit and limit > 0:
-                lines = lines[:limit]
+            # Apply limit (a default window keeps big files from flooding the context)
+            window = limit if limit and limit > 0 else DEFAULT_READ_LINES
+            lines = lines[:window]
 
-            # Format with line numbers
+            # Format with line numbers, capping very long lines
             content_lines = []
             for i, line in enumerate(lines, start=start_idx + 1):
-                content_lines.append(f"{i:6d}\t{line.rstrip()}")
+                text = line.rstrip()
+                if len(text) > MAX_LINE_CHARS:
+                    text = text[:MAX_LINE_CHARS] + f" ... ({len(text)} chars)"
+                content_lines.append(f"{i:6d}\t{text}")
 
             content = "\n".join(content_lines)
+            end_line = start_idx + len(lines)
+            if content and end_line < total:
+                content += (
+                    f"\n... showing lines {start_idx + 1}-{end_line} of {total}. "
+                    f"Use offset={end_line + 1} to read more."
+                )
 
             return ToolResult(
                 success=True,

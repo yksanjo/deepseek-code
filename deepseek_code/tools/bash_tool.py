@@ -94,9 +94,14 @@ class BashTool(Tool):
             output = "\n".join(output_parts).strip()
 
             # Truncate very long output
-            max_len = 50000
+            max_len = 12000
             if len(output) > max_len:
-                output = output[:max_len] + f"\n... (output truncated, {len(output)} total chars)"
+                half = max_len // 2
+                output = (
+                    output[:half]
+                    + f"\n... ({len(output) - max_len} chars omitted) ...\n"
+                    + output[-half:]
+                )
 
             if result.returncode == 0:
                 return ToolResult(

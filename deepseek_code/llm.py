@@ -32,6 +32,20 @@ class LLMResponse:
         return len(self.tool_calls) > 0
 
 
+def _usage_dict(usage: Any) -> dict[str, int]:
+    """Read token counts, including DeepSeek's context-cache hits."""
+    cached = getattr(usage, "prompt_cache_hit_tokens", None)
+    if cached is None:
+        details = getattr(usage, "prompt_tokens_details", None)
+        cached = getattr(details, "cached_tokens", 0) if details else 0
+    return {
+        "prompt_tokens": getattr(usage, "prompt_tokens", 0) or 0,
+        "cached_tokens": cached or 0,
+        "completion_tokens": getattr(usage, "completion_tokens", 0) or 0,
+        "requests": 1,
+    }
+
+
 class DeepSeekClient:
     """Client for DeepSeek API using OpenAI SDK."""
 
@@ -176,6 +190,7 @@ class DeepSeekClient:
             "temperature": temperature,
             "max_tokens": max_tokens,
             "stream": True,
+            "stream_options": {"include_usage": True},
         }
 
         if tools:
@@ -189,7 +204,11 @@ class DeepSeekClient:
         tool_call_chunks: dict[int, dict] = {}  # index -> {id, name, arguments}
         finish_reason = "stop"
 
+        usage: dict[str, int] = {}
+
         for chunk in stream:
+            if getattr(chunk, "usage", None):
+                usage = _usage_dict(chunk.usage)
             if not chunk.choices:
                 continue
 
@@ -227,7 +246,7 @@ class DeepSeekClient:
             content=full_content if full_content else None,
             tool_calls=tool_calls,
             finish_reason=finish_reason,
-            usage={},  # Streaming doesn't return usage in chunks
+            usage=usage,
         )
 
     def format_tool_result(self, tool_call_id: str, result: str) -> dict[str, Any]:
