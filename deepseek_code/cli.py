@@ -13,6 +13,7 @@ from rich.console import Console
 
 from . import __version__, ui
 from .agent import Agent, AgentConfig
+from .config import get_api_key, remove_api_key, set_api_key
 from .context import get_project_context
 from .llm import DeepSeekClient
 
@@ -168,13 +169,13 @@ def create_and_run_agent(
     no_context: bool,
 ) -> None:
     """Create an agent and run it with the given task or in interactive mode."""
-    # Check for API key
-    api_key = os.environ.get("DEEPSEEK_API_KEY")
+    # Check for API key (config file or env var)
+    api_key = get_api_key()
     if not api_key:
         console.print(
-            "[error]Error: DEEPSEEK_API_KEY environment variable not set.[/error]\n"
-            "Get your API key from: https://platform.deepseek.com/\n"
-            "Then set it: export DEEPSEEK_API_KEY=your_key_here"
+            "[yellow]No API key found.[/yellow]\n"
+            "Run [bold]deepseek-code login[/bold] to set up your API key.\n"
+            "Or set DEEPSEEK_API_KEY environment variable."
         )
         raise typer.Exit(1)
 
@@ -332,6 +333,73 @@ def history(
 def version() -> None:
     """Show version information."""
     console.print(f"DeepSeek Code v{__version__}")
+
+
+@app.command()
+def login() -> None:
+    """Set up your DeepSeek API key."""
+    import getpass
+
+    console.print("\n[bold]DeepSeek Code Login[/bold]\n")
+
+    # Check if already logged in
+    existing_key = get_api_key()
+    if existing_key:
+        console.print("[dim]An API key is already configured.[/dim]")
+        overwrite = typer.confirm("Do you want to replace it?", default=False)
+        if not overwrite:
+            console.print("[dim]Login cancelled.[/dim]")
+            raise typer.Exit(0)
+
+    console.print(
+        "Get your API key from: "
+        "[link=https://platform.deepseek.com/]https://platform.deepseek.com/[/link]\n"
+    )
+
+    # Prompt for API key (hidden input)
+    try:
+        api_key = getpass.getpass("Enter your API key: ").strip()
+    except (KeyboardInterrupt, EOFError):
+        console.print("\n[dim]Login cancelled.[/dim]")
+        raise typer.Exit(0)
+
+    if not api_key:
+        console.print("[error]No API key provided.[/error]")
+        raise typer.Exit(1)
+
+    # Validate the key
+    console.print("[dim]Validating...[/dim]", end=" ")
+    try:
+        client = DeepSeekClient(api_key=api_key)
+        # Make a simple API call to validate
+        client.client.models.list()
+        console.print("[green]Valid![/green]")
+    except Exception as e:
+        console.print("[error]Failed[/error]")
+        console.print(f"[error]Could not validate API key: {e}[/error]")
+        raise typer.Exit(1)
+
+    # Save the key
+    set_api_key(api_key)
+    console.print("\n[green]API key saved successfully![/green]")
+    console.print("You can now run [bold]deepseek-code[/bold] to start.")
+
+
+@app.command()
+def logout() -> None:
+    """Remove your stored API key."""
+    existing_key = get_api_key()
+
+    if not existing_key:
+        console.print("[dim]No API key is currently stored.[/dim]")
+        raise typer.Exit(0)
+
+    confirm = typer.confirm("Remove stored API key?", default=False)
+    if confirm:
+        remove_api_key()
+        console.print("[green]API key removed.[/green]")
+    else:
+        console.print("[dim]Cancelled.[/dim]")
 
 
 def main():

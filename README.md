@@ -61,7 +61,26 @@ pytest
 
 ## Usage
 
-Document primary commands, API routes, CLI examples, or UI workflows here.
+### Set your API key
+
+Get a key from https://platform.deepseek.com/ and store it once:
+
+```bash
+deepseek-code login    # prompts for your key and saves it to ~/.deepseek-code/config.json
+deepseek-code logout   # removes the stored key
+```
+
+Alternatively, set the `DEEPSEEK_API_KEY` environment variable (it takes priority
+over the stored key).
+
+### Run
+
+```bash
+deepseek-code run                       # interactive mode
+deepseek-code run "Fix the bug in auth.py"
+deepseek-code run --trust "Run the tests"
+deepseek-code run --yolo "Refactor the codebase"
+```
 
 ## Quality Standards
 
